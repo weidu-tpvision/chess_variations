@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Échecs Lab</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<aside><div class="brand"><span id="logo"></span><b id="brandName">Échecs</b><span>Lab</span></div>
+<div class="languages" role="group"><button lang="fr" aria-label="Français" title="Français">FR</button><button lang="en" aria-label="English" title="English">EN</button></div>
+<h3>Modes de jeu</h3><nav></nav>
+<div class="foot">♙ &nbsp; Jeu local · Hors ligne</div></aside>
+<main><header><h1></h1><button id="restart">Nouvelle partie</button></header>
+<div class="layout"><section><div id="top" class="player"></div><div id="board"></div><div id="bottom" class="player"></div></section>
+<article>
+<div class="panel"><div class="tabs"><button id="local">À deux</button><button id="bot">Ordinateur</button></div>
+<div id="status" aria-live="polite"></div></div>
+<div class="panel"><h2 id="rulesTitle">Règles du jeu</h2><p></p><div id="legend"></div></div>
+<div class="panel history"><h2 id="moveTitle">Historique</h2><div id="moves"></div>
+<div class="actions"><button id="undo">Annuler</button><button id="flip">Retourner</button></div></div>
+</article></div></main>
+<dialog><h2></h2><div></div></dialog>
+<script src="engine.js"></script><script src="languages.js"></script><script src="ui.js"></script></body></html>
+
