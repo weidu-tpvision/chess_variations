@@ -21,3 +21,9 @@ Téléchargez [EchecsLab.html](./EchecsLab.html) et ouvrez le fichier dans un na
 ## Development
 
 Open `index.html` to use the source files directly. With Node.js installed, run `node test.js` to test the chess engine and `node build.js` to regenerate the standalone HTML file. The optional `node preview.mjs` browser checks use Chrome on Windows and write to the ignored `.preview/` directory.
+
+## Deployment
+
+[Play online / Jouer en ligne](https://chess-variations.vercel.app/)
+
+Pushes to `main` trigger a Vercel production deployment. Vercel runs the engine tests, rebuilds the standalone page from source and publishes it as `dist/index.html`. Other branches get preview deployments.
