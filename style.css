@@ -75,3 +75,10 @@ dialog div{flex-wrap:wrap}
 @media(max-width:1120px){aside{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}.languages{margin:0}nav{width:100%}}
 @media(max-width:880px){aside{gap:10px}select{max-width:45%;min-width:0}.languages button{padding:6px 9px}}
 @media(max-width:410px){select{max-width:100%;width:100%}}
+[hidden]{display:none!important}
+#online,#copy{width:100%;margin-top:10px;background:#214038;color:var(--mint);font-size:14px}
+#online:hover,#copy:hover{background:#285347}
+#roomInfo:not(:empty){margin-top:12px;color:var(--mint);font-size:14px}
+#status:empty{display:none}
+#inviteLink{width:100%;border:1px solid #48545e;border-radius:6px;padding:8px;margin-top:8px;background:#10171e;color:#eef6f4}
+@media(max-width:880px){.layout{display:grid;grid-template-columns:100%}article{display:contents}article>.panel:first-child{grid-row:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;padding:8px}#online{margin:0;grid-column:1/-1;grid-row:2}#status{margin:0;font-size:14px;grid-column:2;grid-row:1}#invitation,#roomInfo{grid-column:1/-1}#roomInfo:not(:empty){margin:0}.tabs button{font-size:12px;padding:7px 3px}.history{height:220px}}

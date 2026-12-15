@@ -27,3 +27,11 @@ Open `index.html` to use the source files directly. With Node.js installed, run 
 [Play online / Jouer en ligne](https://chess-variations.vercel.app/)
 
 Pushes to `main` trigger a Vercel production deployment. Vercel runs the engine tests, rebuilds the standalone page from source and publishes it as `dist/index.html`. Other branches get preview deployments.
+
+## Online play / Jeu en ligne
+
+Choose a variant on the live site and click **Invite a friend online**. Copy the invitation to a friend using a different browser or device. The host plays White. The first guest who confirms gets Black. Keep the link private. Reload in the same browser to reconnect with local storage enabled. Undo is disabled online. Leaving returns to local play and does not erase the game.
+
+Sur le site, choisissez une variante et cliquez sur **Inviter un ami en ligne**. Envoyez le lien à un ami sur un autre appareil ou navigateur. Vous jouez les Blancs. Le premier invité qui confirme joue les Noirs. Gardez le lien privé. Pour reprendre la partie, ouvrez le même lien dans le même navigateur avec le stockage local activé. Les coups en ligne ne peuvent pas être annulés.
+
+The Vercel function at `/api/game` requires a connected private Vercel Blob store. Game records use a one-day expiry renewed on each write. The browser keeps a per-game player key. The server stores its hash and validates turns and moves. Run `npm ci` and `npm test` for the engine and multiplayer tests. The downloaded HTML retains offline play.

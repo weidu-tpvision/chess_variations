@@ -1,4 +1,5 @@
 {
-  "buildCommand": "node test.js && node build.js && mkdir -p dist && cp EchecsLab.html dist/index.html",
+  "buildCommand": "npm test && node build.js && mkdir -p dist && cp EchecsLab.html dist/index.html",
+  "regions": ["cdg1"],
   "outputDirectory": "dist"
 }

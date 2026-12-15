@@ -9,11 +9,14 @@
 <div class="layout"><section><div id="top" class="player"></div><div id="board"></div><div id="bottom" class="player"></div></section>
 <article>
 <div class="panel"><div class="tabs"><button id="local">À deux</button><button id="bot">Ordinateur</button></div>
+<button id="online" hidden></button>
+<div id="roomInfo" role="status"></div>
+<div id="invitation" hidden><input readonly id="inviteLink" aria-label="Invitation"><button id="copy"></button></div>
 <div id="status" aria-live="polite"></div></div>
 <div class="panel"><h2 id="rulesTitle">Règles du jeu</h2><p></p><div id="legend"></div></div>
 <div class="panel history"><h2 id="moveTitle">Historique</h2><div id="moves"></div>
 <div class="actions"><button id="undo">Annuler</button><button id="flip">Retourner</button></div></div>
 </article></div></main>
 <dialog><h2></h2><div></div></dialog>
-<script src="engine.js"></script><script src="languages.js"></script><script src="ui.js"></script></body></html>
+<script src="engine.js"></script><script src="languages.js"></script><script src="online.js"></script><script src="ui.js"></script></body></html>
 

@@ -76,6 +76,13 @@ dialog div{flex-wrap:wrap}
 @media(max-width:1120px){aside{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}.languages{margin:0}nav{width:100%}}
 @media(max-width:880px){aside{gap:10px}select{max-width:45%;min-width:0}.languages button{padding:6px 9px}}
 @media(max-width:410px){select{max-width:100%;width:100%}}
+[hidden]{display:none!important}
+#online,#copy{width:100%;margin-top:10px;background:#214038;color:var(--mint);font-size:14px}
+#online:hover,#copy:hover{background:#285347}
+#roomInfo:not(:empty){margin-top:12px;color:var(--mint);font-size:14px}
+#status:empty{display:none}
+#inviteLink{width:100%;border:1px solid #48545e;border-radius:6px;padding:8px;margin-top:8px;background:#10171e;color:#eef6f4}
+@media(max-width:880px){.layout{display:grid;grid-template-columns:100%}article{display:contents}article>.panel:first-child{grid-row:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;padding:8px}#online{margin:0;grid-column:1/-1;grid-row:2}#status{margin:0;font-size:14px;grid-column:2;grid-row:1}#invitation,#roomInfo{grid-column:1/-1}#roomInfo:not(:empty){margin:0}.tabs button{font-size:12px;padding:7px 3px}.history{height:220px}}
 </style></head>
 <body>
 <aside><div class="brand"><span id="logo"></span><b id="brandName">Échecs</b><span>Lab</span></div>
@@ -86,6 +93,9 @@ dialog div{flex-wrap:wrap}
 <div class="layout"><section><div id="top" class="player"></div><div id="board"></div><div id="bottom" class="player"></div></section>
 <article>
 <div class="panel"><div class="tabs"><button id="local">À deux</button><button id="bot">Ordinateur</button></div>
+<button id="online" hidden></button>
+<div id="roomInfo" role="status"></div>
+<div id="invitation" hidden><input readonly id="inviteLink" aria-label="Invitation"><button id="copy"></button></div>
 <div id="status" aria-live="polite"></div></div>
 <div class="panel"><h2 id="rulesTitle">Règles du jeu</h2><p></p><div id="legend"></div></div>
 <div class="panel history"><h2 id="moveTitle">Historique</h2><div id="moves"></div>
@@ -220,6 +230,125 @@ let lang='fr'
 try{if(localStorage.getItem('chessLab.language')==='en')lang='en'}catch{}
 let tr=translations[lang]
 
+const networkText={
+ fr:{invite:'Inviter un ami en ligne',copy:'Copier le lien',copied:'Lien copié !',waiting:'Partagez ce lien pour inviter les Noirs.',online:'Partie en ligne',join:'Rejoindre avec les Noirs',leave:'Quitter la partie en ligne ?',cancel:'Annuler',ok:'Quitter',connecting:'Connexion…',retry:'Connexion interrompue. Nouvelle tentative…',full:'Les deux places sont prises.',missing:'Invitation expirée ou inconnue.',failure:'Connexion impossible. Réessayez.',friend:'Adversaire',sending:'Envoi…',back:'Retour',local:'Même écran'},
+ en:{invite:'Invite a friend online',copy:'Copy invite link',copied:'Link copied!',waiting:'Share this link to invite Black.',online:'Online game',join:'Join as Black',leave:'Leave the online game?',cancel:'Cancel',ok:'Leave',connecting:'Connecting…',retry:'Connection lost. Retrying…',full:'Both seats are taken.',missing:'Invitation expired or unknown.',failure:'Could not connect. Please try again.',friend:'Opponent',sending:'Sending…',back:'Back',local:'Same device'}
+}
+const netText=()=>networkText[lang]
+let room=null
+function exitRoom(){
+ if(!room)return
+ clearTimeout(room.poll)
+ room=null
+ history.replaceState(null,'',location.pathname+location.search)
+}
+function renderRoom(){
+ const t=netText()
+ const online=!!room
+ const waiting=online&&room.id&&room.color==='w'&&!room.ready
+ $('#online').hidden=location.protocol==='file:'||online
+ $('#online').textContent='↗  '+t.invite
+ $('#invitation').hidden=!waiting
+ $('#roomInfo').textContent=!room?'':t[room.notice]||(waiting?t.waiting:room.color?t.online+' · '+tr.side[room.color]:t.connecting)
+ $('#inviteLink').value=waiting?location.href:''
+ $('#copy').textContent=room?.copied?t.copied:t.copy
+ $('.foot').textContent='♙  '+(online?t.online:tr.offline)
+ $('#local').textContent=t.local
+ $('#local').classList.toggle('active',!bot&&!room)
+ $('#undo').disabled=online||!stack.length
+ $('#restart').innerHTML=online?t.ok:icon('plus')+tr.restart
+ if(online&&!room.ready)$('#status').textContent=''
+}
+function beginRoom(id){
+ clearTimeout(timer)
+ const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+ let saved
+ try{if(id)saved=localStorage.getItem('seat:'+id)}catch{}
+ room={token:saved||token,id,ready:false,notice:'connecting'}
+ start(s.mode,false)
+ syncRoom(id?'join':'create')
+}
+async function syncRoom(action,move){
+ const r=room
+ if(!r||r.busy)return
+ clearTimeout(r.poll)
+ r.busy=true
+ if(move){r.notice='sending';renderRoom()}
+ try{
+  const res=await fetch('/api/game',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action,id:r.id,token:r.token,mode:s.mode,ply:stack.length,move}),
+   signal:AbortSignal.timeout(12000)
+  })
+  if(room!==r)return
+  if(!res.ok){
+   if(res.status===409&&r.color){r.notice='retry';return}
+   if(res.status>=500&&r.color)throw Error()
+   return roomError(res.status)
+  }
+  const data=await res.json()
+  if(room!==r)return
+  if(!r.color){
+   r.color=data.color
+   r.id=data.id
+   history.replaceState(null,'','#game='+r.id)
+   try{localStorage.setItem('seat:'+r.id,r.token)}catch{}
+   start(data.mode,false)
+   flipped=r.color==='b'
+  }
+  r.ready=data.ready
+  r.notice=''
+  for(const m of data.moves.slice(stack.length))applyMove(m)
+  update()
+ }catch{
+  if(room!==r)return
+  if(!r.color)return roomError()
+  r.notice='retry'
+ }finally{
+  r.busy=false
+  if(room===r){
+   renderRoom()
+   if(!end&&(r.notice||!r.ready||s.turn!==r.color)){
+    r.poll=setTimeout(()=>syncRoom('sync'),r.notice?5000:document.hidden?12000:2500)
+   }
+  }
+ }
+}
+function roomError(code){
+ const t=netText()
+ exitRoom()
+ start(s.mode,false)
+ ask(code===403?t.full:code===404?t.missing:t.failure,[[t.back]])
+}
+function setupOnline(){
+ $('#online').onclick=()=>{
+  const go=()=>beginRoom()
+  if(stack.length&&!end)ask(tr.replace,[[netText().cancel],[netText().invite,go]])
+  else go()
+ }
+ $('#copy').onclick=async()=>{
+  const r=room
+  try{
+   await navigator.clipboard.writeText($('#inviteLink').value)
+   r.copied=true;renderRoom()
+   setTimeout(()=>{r.copied=false;renderRoom()},2200)
+  }catch{$('#inviteLink').select()}
+ }
+ $('#inviteLink').onclick=()=>$('#inviteLink').select()
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&room&&!end&&(!room.ready||room.notice||s.turn!==room.color))syncRoom('sync')
+ })
+ const id=location.hash.match(/^#game=([a-f0-9]{32})$/)?.[1]
+ if(!id||location.protocol==='file:')return
+ let saved
+ try{saved=localStorage.getItem('seat:'+id)}catch{}
+ if(saved)beginRoom(id)
+ else {
+  const t=netText()
+  ask(t.online,[[t.cancel,()=>history.replaceState(null,'',location.pathname)],[t.join,()=>beginRoom(id)]])
+ }
+}
+
 const $=q=>document.querySelector(q)
 const paths={
  classic:'M3 3h18v18H3z M9 3v18m6-18v18M3 9h18M3 15h18',
@@ -274,17 +403,18 @@ function ask(title,choices){
  const dialog=$('dialog')
  $('dialog h2').textContent=title
  $('dialog div').replaceChildren()
- choices.forEach(([label,action])=>{
+ choices.forEach(([label,action],index)=>{
   const btn=document.createElement('button')
   btn.textContent=label
-  if(action)btn.className='primary'
+  if(action&&(index>0||choices.length!==2))btn.className='primary'
   btn.onclick=()=>{dialog.close();action?.()}
   $('dialog div').append(btn)
  })
  dialog.showModal()
 }
 function confirmReset(mode,computer){
- const go=()=>start(mode,computer)
+ const go=()=>{exitRoom();start(mode,computer)}
+ if(room)return ask(netText().leave,[[netText().cancel],[netText().ok,go]])
  if(stack.length&&!end)ask(tr.replace,[[lang==='fr'?tr.undo:'Cancel'],[tr.reset,go]])
  else go()
 }
@@ -311,9 +441,9 @@ function render(){
  for(const pos of ['top','bottom']){
   const color=(pos==='bottom')!==flipped?'w':'b'
   $('#'+pos).className='player'+(!end&&c===color?' active':'')
-  $('#'+pos).innerHTML='<span class="avatar">'+piece({c:color,t:'K'})+'</span>'+side[color]+(bot?' · '+(color==='b'?tr.bot:tr.you):'')
+  $('#'+pos).innerHTML='<span class="avatar">'+piece({c:color,t:'K'})+'</span>'+side[color]+(room?.color?' · '+(color===room.color?tr.you:netText().friend):bot?' · '+(color==='b'?tr.bot:tr.you):'')
  }
- $('#undo').disabled=!stack.length
+ renderRoom()
  const log=$('#moves')
  log.innerHTML=stack.length?stack.map((entry,i)=>i%2?'':`<div><span>${i/2+1}.</span>${moveLabel(entry)}<strong>${moveLabel(stack[i+1])}</strong></div>`).join(''):'<em>'+tr.empty+'</em>'
  log.scrollTop=log.scrollHeight
@@ -330,11 +460,11 @@ function draw(){
   let move=options.find(m=>m.i===selected&&m.j===i)
   btn.className=['cell',(i%s.w+Math.floor(i/s.w))%2?'dark':'',p?'occupied':'',last&&[last.i,last.j].includes(i)?'last':'',selected===i?'selected':'',move?'target':'',move?.fuse?'fuse':'',s.vis[i]===3?'hole':'',check&&p?.c===s.turn&&p.t==='K'?'check':''].join(' ')
   let label=sq+' '+(p?tr.side[p.c]+' '+[...p.t].map(t=>tr.names[t]).join(' + '):s.vis[i]===3?tr.hole:'')
-  btn.setAttribute('aria-label',label)
+  btn.setAttribute('aria-label',label.trim())
   btn.title=label
   btn.innerHTML=(p?piece(p,'piece'):'')+(n%s.w===0?'<i>'+sq.slice(1)+'</i>':'')+(n>=s.b.length-s.w?'<b>'+sq[0]+'</b>':'')+(s.vis[i]%3?'<span class="count">'+s.vis[i]+'</span>':'')+(p?.t.length>1?'<span class="badge">+'+notation(p.t[1])+'</span>':'')
   btn.onclick=()=>{
-   if(end||bot&&s.turn==='b')return
+   if(end||bot&&s.turn==='b'||room&&(!room.ready||room.busy||room.notice||s.turn!==room.color))return
    if(move?.promote)ask(tr.promotion,[...'QRBN'].map(t=>[tr.names[t],()=>commit({...move,choice:t})]))
    else if(move)commit(move)
    else {selected=selected!==i&&options.some(m=>m.i===i)?i:-1;draw()}
@@ -343,8 +473,13 @@ function draw(){
  }
 }
 function commit(m){
+ if(room)return syncRoom('move',m)
+ applyMove(m)
+ update()
+}
+function applyMove(m){
  const next=play(s,m)
- stack.push({s,m,fell:!next.b[m.j]});s=next;update()
+ stack.push({s,m,fell:!next.b[m.j]});s=next
 }
 function moveLabel(entry){
  if(!entry)return ''
@@ -372,7 +507,7 @@ $('#undo').onclick=()=>{
  update()
 }
 $('#restart').onclick=()=>confirmReset(s.mode,bot)
-$('#local').onclick=()=>bot&&confirmReset(s.mode,false)
+$('#local').onclick=()=>(bot||room)&&confirmReset(s.mode,false)
 $('#bot').onclick=()=>!bot&&confirmReset(s.mode,true)
 
 
@@ -400,5 +535,6 @@ menu.onchange=()=>{
 }
 $('aside').append(menu)
 start('classic',false)
+setupOnline()
 </script></body></html>
 

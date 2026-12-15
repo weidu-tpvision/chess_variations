@@ -52,17 +52,18 @@ function ask(title,choices){
  const dialog=$('dialog')
  $('dialog h2').textContent=title
  $('dialog div').replaceChildren()
- choices.forEach(([label,action])=>{
+ choices.forEach(([label,action],index)=>{
   const btn=document.createElement('button')
   btn.textContent=label
-  if(action)btn.className='primary'
+  if(action&&(index>0||choices.length!==2))btn.className='primary'
   btn.onclick=()=>{dialog.close();action?.()}
   $('dialog div').append(btn)
  })
  dialog.showModal()
 }
 function confirmReset(mode,computer){
- const go=()=>start(mode,computer)
+ const go=()=>{exitRoom();start(mode,computer)}
+ if(room)return ask(netText().leave,[[netText().cancel],[netText().ok,go]])
  if(stack.length&&!end)ask(tr.replace,[[lang==='fr'?tr.undo:'Cancel'],[tr.reset,go]])
  else go()
 }
@@ -89,9 +90,9 @@ function render(){
  for(const pos of ['top','bottom']){
   const color=(pos==='bottom')!==flipped?'w':'b'
   $('#'+pos).className='player'+(!end&&c===color?' active':'')
-  $('#'+pos).innerHTML='<span class="avatar">'+piece({c:color,t:'K'})+'</span>'+side[color]+(bot?' · '+(color==='b'?tr.bot:tr.you):'')
+  $('#'+pos).innerHTML='<span class="avatar">'+piece({c:color,t:'K'})+'</span>'+side[color]+(room?.color?' · '+(color===room.color?tr.you:netText().friend):bot?' · '+(color==='b'?tr.bot:tr.you):'')
  }
- $('#undo').disabled=!stack.length
+ renderRoom()
  const log=$('#moves')
  log.innerHTML=stack.length?stack.map((entry,i)=>i%2?'':`<div><span>${i/2+1}.</span>${moveLabel(entry)}<strong>${moveLabel(stack[i+1])}</strong></div>`).join(''):'<em>'+tr.empty+'</em>'
  log.scrollTop=log.scrollHeight
@@ -108,11 +109,11 @@ function draw(){
   let move=options.find(m=>m.i===selected&&m.j===i)
   btn.className=['cell',(i%s.w+Math.floor(i/s.w))%2?'dark':'',p?'occupied':'',last&&[last.i,last.j].includes(i)?'last':'',selected===i?'selected':'',move?'target':'',move?.fuse?'fuse':'',s.vis[i]===3?'hole':'',check&&p?.c===s.turn&&p.t==='K'?'check':''].join(' ')
   let label=sq+' '+(p?tr.side[p.c]+' '+[...p.t].map(t=>tr.names[t]).join(' + '):s.vis[i]===3?tr.hole:'')
-  btn.setAttribute('aria-label',label)
+  btn.setAttribute('aria-label',label.trim())
   btn.title=label
   btn.innerHTML=(p?piece(p,'piece'):'')+(n%s.w===0?'<i>'+sq.slice(1)+'</i>':'')+(n>=s.b.length-s.w?'<b>'+sq[0]+'</b>':'')+(s.vis[i]%3?'<span class="count">'+s.vis[i]+'</span>':'')+(p?.t.length>1?'<span class="badge">+'+notation(p.t[1])+'</span>':'')
   btn.onclick=()=>{
-   if(end||bot&&s.turn==='b')return
+   if(end||bot&&s.turn==='b'||room&&(!room.ready||room.busy||room.notice||s.turn!==room.color))return
    if(move?.promote)ask(tr.promotion,[...'QRBN'].map(t=>[tr.names[t],()=>commit({...move,choice:t})]))
    else if(move)commit(move)
    else {selected=selected!==i&&options.some(m=>m.i===i)?i:-1;draw()}
@@ -121,8 +122,13 @@ function draw(){
  }
 }
 function commit(m){
+ if(room)return syncRoom('move',m)
+ applyMove(m)
+ update()
+}
+function applyMove(m){
  const next=play(s,m)
- stack.push({s,m,fell:!next.b[m.j]});s=next;update()
+ stack.push({s,m,fell:!next.b[m.j]});s=next
 }
 function moveLabel(entry){
  if(!entry)return ''
@@ -150,7 +156,7 @@ $('#undo').onclick=()=>{
  update()
 }
 $('#restart').onclick=()=>confirmReset(s.mode,bot)
-$('#local').onclick=()=>bot&&confirmReset(s.mode,false)
+$('#local').onclick=()=>(bot||room)&&confirmReset(s.mode,false)
 $('#bot').onclick=()=>!bot&&confirmReset(s.mode,true)
 
 
@@ -178,3 +184,4 @@ menu.onchange=()=>{
 }
 $('aside').append(menu)
 start('classic',false)
+setupOnline()

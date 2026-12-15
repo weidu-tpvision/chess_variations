@@ -1,0 +1,11 @@
+{
+  "name": "chess_variations",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node test.js && node game.test.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}
