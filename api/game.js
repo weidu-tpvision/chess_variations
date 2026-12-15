@@ -1,10 +1,12 @@
-const {get,put,BlobPreconditionFailedError}=require('@vercel/blob')
+const {head,get,put,BlobNotFoundError,BlobPreconditionFailedError}=require('@vercel/blob')
 const game=require('../game')
 const store={
- async read(id){
+ async read(id,writing){
+  // Read the origin version before the body so a concurrent write can only cause a conflict.
+  const version=writing?await head('games/'+id+'.json'):null
   const data=await get('games/'+id+'.json',{access:'private',useCache:false})
   if(!data)return null
-  return {room:await new Response(data.stream).json(),etag:data.blob.etag}
+  return {room:await new Response(data.stream).json(),etag:version?.etag}
  },
  async write(id,room,etag){
   await put('games/'+id+'.json',JSON.stringify(room),{
@@ -22,8 +24,9 @@ module.exports=async function handler(req,res){
   if(JSON.stringify(body||{}).length>1024)return res.status(413).end()
   res.status(200).json(await game(store,body))
  }catch(err){
-  const code=err instanceof BlobPreconditionFailedError?409:err.status||503
+  const code=err instanceof BlobNotFoundError?404:err instanceof BlobPreconditionFailedError?409:err.status||503
   if(code===503)console.error('Game storage failed',err.name,err.message)
   res.status(code).json({error:code})
  }
 }
+

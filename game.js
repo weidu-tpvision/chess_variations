@@ -16,7 +16,7 @@ module.exports=async function game(store,body){
   room={w:seat,b:null,state:initial(mode),moves:[]}
   changed=true
  }else{
-  const saved=await store.read(id)
+  const saved=await store.read(id,action==='join'||action==='move')
   if(!saved)reject(404)
   ;({room,etag}=saved)
   if(action==='join'&&!room.b&&room.w!==seat){
@@ -43,3 +43,4 @@ module.exports=async function game(store,body){
  if(changed)await store.write(id,room,etag)
  return {id,color,mode:room.state.mode,ready:!!room.b,moves:room.moves}
 }
+
